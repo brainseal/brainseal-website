@@ -28,7 +28,7 @@ const downloads = (game: (typeof games)[number]) => [
   <PageHeader eyebrow="Press kit" title="Press & creators">
     <p>Everything you need to write about, stream or feature our games: the studio fact sheet, logo, key art and screenshots.</p>
     <div class="btn-row">
-      <a class="btn btn-gold" href={`mailto:${studio.email}`}>{studio.email}</a>
+      <a class="btn btn-gold" href={url('/contact/?topic=press')}>Contact us</a>
     </div>
   </PageHeader>
 
@@ -41,7 +41,7 @@ const downloads = (game: (typeof games)[number]) => [
           {`Founded in ${studio.founded}, the studio has released games across ${studio.platformNames.slice(0, -1).join(', ')} and ${studio.platformNames.at(-1)}, `}
           from the HeroQuest-inspired Dark Quest saga to gladiator epics, strategy and physics games.
         </p>
-        <p>For interviews, review copies or anything else, email <a href={`mailto:${studio.email}`}>{studio.email}</a>.</p>
+        <p>For interviews, review copies or anything else, <a href={url('/contact/?topic=press')}>send us a message</a>.</p>
         <div class="logo-card">
           <Image src={seal} alt={`${studio.name} seal logo`} width={120} height={120} />
           <div>

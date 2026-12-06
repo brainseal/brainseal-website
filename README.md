@@ -40,6 +40,7 @@ Steam review badges ("Very Positive" and so on) are fetched from Steam on every 
 | `/games/<slug>/` | `src/pages/games/[slug].astro` (one page per game) |
 | `/about/` | `src/pages/about.astro` |
 | `/press/` | `src/pages/press.astro` (fact sheet and asset downloads for press) |
+| `/contact/` | `src/pages/contact.astro`: the contact form. No email address is published anywhere on the site (spam), so every "contact us" link points here. `?topic=press`, `support`, `privacy`, `business` or `other` preselects the topic. Messages are delivered by Formspree; the form's address is `contactForm` in `src/lib/games.ts`. |
 | `/privacy-policy/` | `src/pages/privacy-policy.astro`. Store listings link here, so keep this path. |
 
 ## Going live (one-time setup)

@@ -18,7 +18,7 @@ const year = new Date().getFullYear();
         enquiries.
       </p>
       <div class="btn-row center">
-        <a class="btn btn-gold" href={`mailto:${studio.email}`}>{studio.email}</a>
+        <a class="btn btn-gold" href={url('/contact/')}>Contact us</a>
       </div>
       <ul class="socials" aria-label={`Follow ${studio.name}`}>
         {studio.socials.map((s) => (
@@ -34,7 +34,7 @@ const year = new Date().getFullYear();
     <div class="legal">
       <span>© {year} {studio.legalName}. All rights reserved.</span>
       <span>
-        Player support: <a href={`mailto:${studio.supportEmail}`}>{studio.supportEmail}</a> · <a href={url('/press/')}>Press kit</a> ·
+        <a href={url('/contact/?topic=support')}>Player support</a> · <a href={url('/press/')}>Press kit</a> ·{' '}
         <a href={url('/privacy-policy/')}>Privacy policy</a>
       </span>
     </div>
@@ -76,10 +76,6 @@ const year = new Date().getFullYear();
   .center {
     justify-content: center;
     margin-top: 8px;
-  }
-  .center .btn {
-    text-transform: none;
-    letter-spacing: 0.06em;
   }
   .socials {
     display: flex;

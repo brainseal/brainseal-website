@@ -88,8 +88,8 @@ export const studio = {
   founded: 2007,
   // Everywhere the studio has released games, past and present (wider than today's store links).
   platformNames: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch', 'iOS', 'Android'],
-  email: 'info@brainseal.com',
-  supportEmail: 'support@brainseal.com',
+  // Contact form service (Formspree). Messages land in the studio inbox; no email address is shown on the site.
+  contactForm: 'https://formspree.io/f/REPLACE_WITH_FORM_ID',
   discord: 'https://discord.com/invite/H5tye5aMAM',
   // Footer social links (Discord has its own button in the top bar, so it isn't listed).
   socials: [
