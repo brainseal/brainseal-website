@@ -4,119 +4,208 @@ import PageHeader from '../components/PageHeader.astro';
 import { studio } from '../lib/games';
 import { url } from '../lib/url';
 
-// Messages are delivered to the studio inbox by the form service in `studio.contactForm`,
-// so no email address is ever published on the site.
-const topics = [
-  { value: 'business', label: 'Business & publishing' },
-  { value: 'press', label: 'Press, creators & review copies' },
-  { value: 'support', label: 'Player support' },
-  { value: 'privacy', label: 'Privacy request' },
-  { value: 'other', label: 'Something else' },
+// Spam bots harvest email addresses from page source, so none is ever written into the HTML.
+// Each address is scrambled here at build time (XOR with KEY, then base64) and only
+// unscrambled in the browser after the visitor passes the "I'm not a robot" check.
+const KEY = 'brainseal-seal';
+const scramble = (text: string) =>
+  Buffer.from([...Buffer.from(text, 'utf8')].map((b, i) => b ^ KEY.charCodeAt(i % KEY.length))).toString('base64');
+
+const contacts = [
+  { key: 'business', label: 'Business, publishing & press', email: studio.email, topics: ['business', 'press', 'other'] },
+  { key: 'support', label: 'Player support', email: studio.supportEmail, topics: ['support'] },
+  { key: 'privacy', label: 'Privacy requests', email: studio.supportEmail, topics: ['privacy'], note: 'Subject: "Privacy Request"' },
 ];
 ---
 
 <Base title="Contact" description={`Get in touch with ${studio.name} about our games, business, press or player support.`}>
   <PageHeader eyebrow="Contact" title="Get in touch">
     <p>
-      Business, publishing, press or player support: send us a message and we'll reply by email. For quick questions and
+      Business, publishing, press or player support: email us and we'll get back to you. For quick questions and
       community chat, <a class="gold-link" href={studio.discord} rel="noopener">join our Discord</a>.
     </p>
   </PageHeader>
 
   <section class="section">
     <div class="wrap">
-      <form class="contact" action={studio.contactForm} method="POST" data-contact>
-        <div class="row">
-          <label>
-            <span>Name</span>
-            <input type="text" name="name" autocomplete="name" required maxlength="120" />
-          </label>
-          <label>
-            <span>Email</span>
-            <input type="email" name="email" autocomplete="email" required maxlength="200" />
-          </label>
-        </div>
-        <label>
-          <span>Topic</span>
-          <select name="topic" data-topic>
-            {topics.map((t) => <option value={t.label} data-key={t.value}>{t.label}</option>)}
-          </select>
-        </label>
-        <label>
-          <span>Message</span>
-          <textarea name="message" rows="7" required minlength="10" maxlength="5000"></textarea>
-        </label>
-        <!-- Honeypot: hidden from people, filled in by bots, and rejected by the form service. -->
-        <label class="trap" aria-hidden="true">
-          Leave this empty <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" />
-        </label>
-        <input type="hidden" name="_subject" value="Website contact form" data-subject />
-        <p class="note">
-          We use your details only to reply to you. See our <a class="gold-link" href={url('/privacy-policy/')}>privacy policy</a>.
-        </p>
-        <div class="actions">
-          <button class="btn btn-gold" type="submit">Send message</button>
-          <p class="status" role="status" aria-live="polite" data-status></p>
-        </div>
-      </form>
+      <div class="card" data-reveal data-key={KEY}>
+        <p class="lead" data-lead>To keep spam bots away, our email addresses are hidden. Confirm you're human to see them.</p>
+
+        <button class="check" type="button" role="checkbox" aria-checked="false" data-check>
+          <span class="box" aria-hidden="true"></span>
+          <span class="label">I'm not a robot</span>
+        </button>
+        <p class="status" role="status" aria-live="polite" data-status></p>
+
+        <ul class="emails" hidden data-emails>
+          {contacts.map((c) => (
+            <li data-topics={c.topics.join(' ')}>
+              <span class="what">{c.label}</span>
+              <a class="addr" data-email={scramble(c.email)} data-subject={c.key === 'privacy' ? 'Privacy Request' : undefined}></a>
+              {c.note && <span class="note">{c.note}</span>}
+            </li>
+          ))}
+        </ul>
+
+        <noscript>
+          <p class="status">Turn on JavaScript to see our email addresses, or reach us on <a class="gold-link" href={studio.discord}>Discord</a>.</p>
+        </noscript>
+      </div>
+      <p class="small">
+        Press kit, logos and screenshots are on the <a class="gold-link" href={url('/press/')}>press page</a>. How we handle your
+        details: <a class="gold-link" href={url('/privacy-policy/')}>privacy policy</a>.
+      </p>
     </div>
   </section>
 </Base>
 
 <script>
-  const form = document.querySelector<HTMLFormElement>('[data-contact]')!;
-  const topic = form.querySelector<HTMLSelectElement>('[data-topic]')!;
-  const subject = form.querySelector<HTMLInputElement>('[data-subject]')!;
-  const status = form.querySelector<HTMLElement>('[data-status]')!;
-  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const card = document.querySelector<HTMLElement>('[data-reveal]')!;
+  const check = card.querySelector<HTMLButtonElement>('[data-check]')!;
+  const status = card.querySelector<HTMLElement>('[data-status]')!;
+  const list = card.querySelector<HTMLElement>('[data-emails]')!;
+  const key = card.dataset.key!;
+  const openedAt = performance.now();
 
-  // Links such as /contact/?topic=press open the form with that topic picked.
-  const wanted = new URLSearchParams(location.search).get('topic');
-  const match = [...topic.options].find((o) => o.dataset.key === wanted);
-  if (match) topic.value = match.value;
+  const unscramble = (data: string) => {
+    const bytes = Uint8Array.from(atob(data), (c, i) => c.charCodeAt(0) ^ key.charCodeAt(i % key.length));
+    return new TextDecoder().decode(bytes);
+  };
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    subject.value = `Website: ${topic.value}`;
-    button.disabled = true;
-    status.className = 'status';
-    status.textContent = 'Sending…';
-    try {
-      const response = await fetch(form.action, {
-        method: 'POST',
-        body: new FormData(form),
-        headers: { Accept: 'application/json' },
-      });
-      if (!response.ok) throw new Error(String(response.status));
-      form.reset();
-      if (match) topic.value = match.value;
-      status.classList.add('ok');
-      status.textContent = "Thanks! Your message is on its way, and we'll reply by email.";
-    } catch {
-      status.classList.add('error');
-      status.textContent = 'Sorry, the message could not be sent. Please try again in a moment, or reach us on Discord.';
-    } finally {
-      button.disabled = false;
+  // Links such as /contact/?topic=press highlight the matching address once revealed.
+  const topic = new URLSearchParams(location.search).get('topic');
+
+  const reveal = () => {
+    for (const link of list.querySelectorAll<HTMLAnchorElement>('[data-email]')) {
+      const email = unscramble(link.dataset.email!);
+      const subject = link.dataset.subject;
+      link.textContent = email;
+      link.href = `mailto:${email}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`;
     }
+    if (topic) {
+      for (const li of list.querySelectorAll<HTMLElement>('li')) {
+        li.classList.toggle('match', li.dataset.topics!.split(' ').includes(topic));
+      }
+    }
+    check.classList.remove('busy');
+    check.classList.add('done');
+    check.setAttribute('aria-checked', 'true');
+    status.textContent = '';
+    list.hidden = false;
+  };
+
+  check.addEventListener('click', (event) => {
+    if (check.classList.contains('done') || check.classList.contains('busy')) return;
+    // Bots that script a click produce untrusted events; people produce trusted ones.
+    if (!event.isTrusted) return;
+    check.classList.add('busy');
+    status.textContent = 'Checking…';
+    // Pages filled in instantly are bots; people need at least a moment to read and click.
+    const wait = Math.max(900, 2500 - (performance.now() - openedAt));
+    setTimeout(reveal, wait);
   });
 </script>
 
 <style>
-  .contact {
+  .card {
     display: grid;
     gap: 20px;
+    justify-items: start;
     max-width: 760px;
+    padding: clamp(24px, 4vw, 40px);
+    border: 1px solid var(--line);
+    background: var(--ink-2);
   }
-  .row {
+  .lead {
+    margin: 0;
+    color: #d8cfc1;
+    font-size: 1.1rem;
+  }
+  .check {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 64px;
+    padding: 12px 22px 12px 16px;
+    border: 1px solid var(--line);
+    background: var(--ink-3);
+    color: var(--text);
+    font: inherit;
+    font-size: 1.05rem;
+    cursor: pointer;
+  }
+  .check:hover {
+    border-color: var(--gold);
+  }
+  .box {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--muted);
+    border-radius: 3px;
+    background: var(--ink);
+    transition: border-color 0.2s;
+  }
+  .check:hover .box {
+    border-color: var(--gold-hi);
+  }
+  .busy .box {
+    border-color: var(--gold) transparent var(--gold) transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  .done .box {
+    border-color: var(--gold);
+  }
+  .done .box::after {
+    content: '';
+    position: absolute;
+    left: 8px;
+    top: 2px;
+    width: 8px;
+    height: 15px;
+    border: solid var(--gold-hi);
+    border-width: 0 3px 3px 0;
+    transform: rotate(45deg);
+  }
+  .done {
+    cursor: default;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .status {
+    margin: 0;
+    color: var(--muted);
+  }
+  .status:empty {
+    display: none;
+  }
+  .emails {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
+    gap: 12px;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    animation: fade 0.4s ease-out;
   }
-  label {
+  .emails[hidden] {
+    display: none;
+  }
+  .emails li {
     display: grid;
-    gap: 8px;
+    gap: 2px;
+    padding: 14px 18px;
+    border-left: 3px solid var(--line);
+    background: var(--ink-3);
   }
-  label > span {
+  .emails li.match {
+    border-left-color: var(--gold);
+  }
+  .what {
     font-family: var(--display);
     font-size: 0.85rem;
     font-weight: 700;
@@ -124,65 +213,36 @@ const topics = [
     text-transform: uppercase;
     color: var(--gold-hi);
   }
-  input,
-  select,
-  textarea {
-    width: 100%;
-    padding: 0.8em 1em;
-    border: 1px solid var(--line);
-    border-radius: 0;
-    background: var(--ink-3);
+  .addr {
+    font-size: 1.15rem;
     color: var(--text);
-    font: inherit;
+    overflow-wrap: anywhere;
   }
-  textarea {
-    resize: vertical;
-    min-height: 160px;
-  }
-  input:focus,
-  select:focus,
-  textarea:focus {
-    border-color: var(--gold);
-    outline: none;
-  }
-  .trap {
-    position: absolute;
-    left: -9999px;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
+  .addr:hover {
+    color: var(--gold-hi);
   }
   .note {
-    margin: 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  .small {
+    margin: 24px 0 0;
     color: var(--muted);
     font-size: 0.95rem;
   }
   .gold-link {
     color: var(--gold-hi);
   }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 16px;
-  }
-  .btn[disabled] {
-    opacity: 0.6;
-    cursor: wait;
-  }
-  .status {
-    margin: 0;
-    color: var(--muted);
-  }
-  .status.ok {
-    color: var(--gold-hi);
-  }
-  .status.error {
-    color: var(--crimson-hi);
-  }
-  @media (max-width: 640px) {
-    .row {
-      grid-template-columns: 1fr;
+  @media (prefers-reduced-motion: reduce) {
+    .busy .box,
+    .emails {
+      animation: none;
     }
   }
 </style>
