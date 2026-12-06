@@ -88,6 +88,7 @@ export const studio = {
   founded: 2007,
   // Everywhere the studio has released games, past and present (wider than today's store links).
   platformNames: ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch', 'iOS', 'Android'],
+  // Never printed as plain text (spam bots harvest them): /contact/ shows them only after a human check.
   email: 'info@brainseal.com',
   supportEmail: 'support@brainseal.com',
   discord: 'https://discord.com/invite/H5tye5aMAM',
